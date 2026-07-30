@@ -1,0 +1,103 @@
+-- Mobile Aim Lock - สำหรับเกมของคุณเอง
+-- ใส่เป็น LocalScript ใน StarterPlayer > StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local locked = false
+local target = nil
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "AimLockGUI"
+gui.ResetOnSpawn = false
+gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.fromOffset(150, 55)
+button.Position = UDim2.new(1, -170, 0.7, 0)
+button.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+button.TextColor3 = Color3.new(1, 1, 1)
+button.TextScaled = true
+button.Font = Enum.Font.GothamBold
+button.Text = "ล็อกเป้า: ปิด"
+button.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = button
+
+-- หาเป้าหมายที่ใกล้กึ่งกลางจอที่สุด
+local function getNearestTarget()
+	local nearest = nil
+	local nearestDistance = math.huge
+
+	local screenCenter = Vector2.new(
+		Camera.ViewportSize.X / 2,
+		Camera.ViewportSize.Y / 2
+	)
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer and player.Character then
+			local character = player.Character
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			local head = character:FindFirstChild("Head")
+
+			if humanoid and head and humanoid.Health > 0 then
+				local screenPos, visible =
+					Camera:WorldToViewportPoint(head.Position)
+
+				if visible and screenPos.Z > 0 then
+					local distance = (
+						Vector2.new(screenPos.X, screenPos.Y)
+						- screenCenter
+					).Magnitude
+
+					if distance < nearestDistance then
+						nearestDistance = distance
+						nearest = player
+					end
+				end
+			end
+		end
+	end
+
+	return nearest
+end
+
+-- ปุ่มเปิด/ปิด
+button.Activated:Connect(function()
+	locked = not locked
+
+	if locked then
+		target = getNearestTarget()
+		button.Text = "ล็อกเป้า: เปิด"
+		button.BackgroundColor3 = Color3.fromRGB(0, 170, 85)
+	else
+		target = nil
+		button.Text = "ล็อกเป้า: ปิด"
+		button.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+	end
+end)
+
+-- หมุนกล้องตามเป้าหมาย
+RunService.RenderStepped:Connect(function()
+	if not locked or not target then
+		return
+	end
+
+	local character = target.Character
+	local head = character and character:FindFirstChild("Head")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+	if not head or not humanoid or humanoid.Health <= 0 then
+		target = getNearestTarget()
+		return
+	end
+
+	local cameraPosition = Camera.CFrame.Position
+	Camera.CFrame = CFrame.lookAt(cameraPosition, head.Position)
+end)
